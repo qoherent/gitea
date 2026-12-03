@@ -46,3 +46,10 @@ type swaggerResponseRunDetails struct {
 	// in:body
 	Body api.RunDetails `json:"body"`
 }
+
+// ActionsCrossRepoTargetList
+// swagger:response ActionsCrossRepoTargetList
+type swaggerActionsCrossRepoTargetList struct {
+	// in:body
+	Body []api.ActionsCrossRepoTarget `json:"body"`
+}

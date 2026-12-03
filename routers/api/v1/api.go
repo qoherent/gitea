@@ -1815,6 +1815,12 @@ func Routes() *web.Router {
 				reqOrgActionsManagement(),
 				org.NewAction(),
 			)
+			// Who manages the organization's runners, secrets and variables manages
+			// this too: it is the same page of settings in Gitea's own interface.
+			m.Group("/actions/cross-repo-access", func() {
+				m.Get("", org.ListActionsCrossRepoAccess)
+				m.Combo("/{repo}").Put(org.AddActionsCrossRepoAccess).Delete(org.RemoveActionsCrossRepoAccess)
+			}, reqToken(), reqOrgMembership(), reqOrgActionsManagement())
 			m.Group("/public_members", func() {
 				m.Get("", org.ListPublicMembers)
 				m.Combo("/{username}").Get(org.IsPublicMember).

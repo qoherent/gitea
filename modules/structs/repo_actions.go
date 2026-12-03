@@ -276,3 +276,9 @@ type RunDetails struct {
 	RunURL        string `json:"run_url"`
 	HTMLURL       string `json:"html_url"`
 }
+
+// ActionsCrossRepoTarget is a repository an owner's other repositories' Actions jobs may read
+type ActionsCrossRepoTarget struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+}
