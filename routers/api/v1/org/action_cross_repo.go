@@ -4,11 +4,14 @@
 package org
 
 import (
+	stdctx "context"
+	"fmt"
 	"net/http"
 	"slices"
 
 	actions_model "gitea.dev/models/actions"
 	repo_model "gitea.dev/models/repo"
+	"gitea.dev/modules/globallock"
 	api "gitea.dev/modules/structs"
 	"gitea.dev/modules/util"
 	"gitea.dev/services/context"
@@ -20,18 +23,20 @@ import (
 // -- RiaHub, whose training jobs read datasets kept in another repository --
 // had no way to put one on it.
 
-func crossRepoTargets(ctx *context.APIContext, ids []int64) []*api.ActionsCrossRepoTarget {
-	targets := make([]*api.ActionsCrossRepoTarget, 0, len(ids))
-	for _, id := range ids {
-		repo, err := repo_model.GetRepositoryByID(ctx, id)
-		// A repository deleted or moved away since it was listed reads no
-		// longer as this organization's, so it is not reported as one.
-		if err != nil || repo.OwnerID != ctx.Org.Organization.ID {
-			continue
-		}
+// crossRepoTargets reads the listed repositories in one query. One deleted
+// or moved away since it was listed is no longer this organization's, so
+// it is not reported; a query that fails is an error, not an empty list,
+// since the repositories it would have named are still allowed.
+func crossRepoTargets(ctx *context.APIContext, ids []int64) ([]*api.ActionsCrossRepoTarget, error) {
+	repos, err := repo_model.GetOwnerRepositoriesByIDs(ctx, ctx.Org.Organization.ID, ids)
+	if err != nil {
+		return nil, err
+	}
+	targets := make([]*api.ActionsCrossRepoTarget, 0, len(repos))
+	for _, repo := range repos {
 		targets = append(targets, &api.ActionsCrossRepoTarget{ID: repo.ID, Name: repo.Name})
 	}
-	return targets
+	return targets, nil
 }
 
 // ListActionsCrossRepoAccess lists the repositories other repositories' jobs may read
@@ -59,7 +64,12 @@ func ListActionsCrossRepoAccess(ctx *context.APIContext) {
 		ctx.APIErrorInternal(err)
 		return
 	}
-	ctx.JSON(http.StatusOK, crossRepoTargets(ctx, cfg.AllowedCrossRepoIDs))
+	targets, err := crossRepoTargets(ctx, cfg.AllowedCrossRepoIDs)
+	if err != nil {
+		ctx.APIErrorInternal(err)
+		return
+	}
+	ctx.JSON(http.StatusOK, targets)
 }
 
 // AddActionsCrossRepoAccess lets the organization's other repositories' jobs read one repository
@@ -129,17 +139,23 @@ func setCrossRepoAccess(ctx *context.APIContext, allowed bool) {
 		ctx.APIErrorInternal(err)
 		return
 	}
-	cfg, err := actions_model.GetOwnerActionsConfig(ctx, org.ID)
+	// The whole configuration is saved at once, so two changes made together
+	// must not each save what they read before the other: a removal could
+	// otherwise be undone by an addition that read the list before it.
+	key := fmt.Sprintf("actions_owner_config_%d", org.ID)
+	err = globallock.LockAndDo(ctx, key, func(ctx stdctx.Context) error {
+		cfg, err := actions_model.GetOwnerActionsConfig(ctx, org.ID)
+		if err != nil {
+			return err
+		}
+		if allowed && !slices.Contains(cfg.AllowedCrossRepoIDs, repo.ID) {
+			cfg.AllowedCrossRepoIDs = append(cfg.AllowedCrossRepoIDs, repo.ID)
+		} else if !allowed {
+			cfg.AllowedCrossRepoIDs = util.SliceRemoveAll(cfg.AllowedCrossRepoIDs, repo.ID)
+		}
+		return actions_model.SetOwnerActionsConfig(ctx, org.ID, cfg)
+	})
 	if err != nil {
-		ctx.APIErrorInternal(err)
-		return
-	}
-	if allowed && !slices.Contains(cfg.AllowedCrossRepoIDs, repo.ID) {
-		cfg.AllowedCrossRepoIDs = append(cfg.AllowedCrossRepoIDs, repo.ID)
-	} else if !allowed {
-		cfg.AllowedCrossRepoIDs = util.SliceRemoveAll(cfg.AllowedCrossRepoIDs, repo.ID)
-	}
-	if err := actions_model.SetOwnerActionsConfig(ctx, org.ID, cfg); err != nil {
 		ctx.APIErrorInternal(err)
 		return
 	}

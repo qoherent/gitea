@@ -4,6 +4,7 @@
 package integration
 
 import (
+	"fmt"
 	"net/http"
 	"testing"
 
@@ -56,7 +57,20 @@ func TestAPIOrgActionsCrossRepoAccess(t *testing.T) {
 
 	// A member who is not an owner -- even one whose team manages the
 	// organization's Actions -- may not open its repositories to jobs.
+	var team api.Team
+	req := NewRequestWithJSON(t, http.MethodPost, "/api/v1/orgs/org3/teams", api.CreateTeamOption{
+		Name:       "ci",
+		Permission: "read",
+		UnitsMap:   map[string]string{"repo.actions": "write"},
+	}).AddTokenAuth(owner)
+	DecodeJSON(t, MakeRequest(t, req, http.StatusCreated), &team)
+	MakeRequest(t, NewRequest(t, http.MethodPut, fmt.Sprintf("/api/v1/teams/%d/members/user4", team.ID)).
+		AddTokenAuth(owner), http.StatusNoContent)
 	member := getUserToken(t, "user4", auth_model.AccessTokenScopeWriteOrganization)
+	// The delegation took: the member manages the organization's runners.
+	MakeRequest(t, NewRequest(t, "GET", "/api/v1/orgs/org3/actions/runners").AddTokenAuth(member), http.StatusOK)
+	resp = MakeRequest(t, NewRequest(t, "GET", base).AddTokenAuth(member), NoExpectedStatus)
+	assert.Contains(t, []int{http.StatusForbidden, http.StatusNotFound}, resp.Code)
 	resp = MakeRequest(t, NewRequest(t, "PUT", base+"/repo5").AddTokenAuth(member), NoExpectedStatus)
 	assert.Contains(t, []int{http.StatusForbidden, http.StatusNotFound}, resp.Code)
 
