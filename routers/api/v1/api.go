@@ -1815,6 +1815,13 @@ func Routes() *web.Router {
 				reqOrgActionsManagement(),
 				org.NewAction(),
 			)
+			// Owners only, as on Gitea's own settings page: unlike runners,
+			// secrets and variables, this decides which repositories a job may
+			// read, and the Actions delegation never reaches repositories.
+			m.Group("/actions/cross-repo-access", func() {
+				m.Get("", org.ListActionsCrossRepoAccess)
+				m.Combo("/{repo}").Put(org.AddActionsCrossRepoAccess).Delete(org.RemoveActionsCrossRepoAccess)
+			}, reqToken(), reqOrgOwnership(), rejectPublicOnly())
 			m.Group("/public_members", func() {
 				m.Get("", org.ListPublicMembers)
 				m.Combo("/{username}").Get(org.IsPublicMember).

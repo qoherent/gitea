@@ -2156,6 +2156,114 @@
         }
       }
     },
+    "/orgs/{org}/actions/cross-repo-access": {
+      "get": {
+        "produces": [
+          "application/json"
+        ],
+        "tags": [
+          "organization"
+        ],
+        "summary": "List the repositories this organization's other repositories' Actions jobs may read",
+        "operationId": "orgListActionsCrossRepoAccess",
+        "parameters": [
+          {
+            "type": "string",
+            "description": "name of the organization",
+            "name": "org",
+            "in": "path",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/responses/ActionsCrossRepoTargetList"
+          },
+          "403": {
+            "$ref": "#/responses/forbidden"
+          },
+          "404": {
+            "$ref": "#/responses/notFound"
+          }
+        }
+      }
+    },
+    "/orgs/{org}/actions/cross-repo-access/{repo}": {
+      "put": {
+        "produces": [
+          "application/json"
+        ],
+        "tags": [
+          "organization"
+        ],
+        "summary": "Let this organization's other repositories' Actions jobs read one of its repositories",
+        "operationId": "orgAddActionsCrossRepoAccess",
+        "parameters": [
+          {
+            "type": "string",
+            "description": "name of the organization",
+            "name": "org",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "string",
+            "description": "name of one of the organization's repositories",
+            "name": "repo",
+            "in": "path",
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "$ref": "#/responses/empty"
+          },
+          "403": {
+            "$ref": "#/responses/forbidden"
+          },
+          "404": {
+            "$ref": "#/responses/notFound"
+          }
+        }
+      },
+      "delete": {
+        "produces": [
+          "application/json"
+        ],
+        "tags": [
+          "organization"
+        ],
+        "summary": "Stop this organization's other repositories' Actions jobs reading one of its repositories",
+        "operationId": "orgRemoveActionsCrossRepoAccess",
+        "parameters": [
+          {
+            "type": "string",
+            "description": "name of the organization",
+            "name": "org",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "string",
+            "description": "name of one of the organization's repositories",
+            "name": "repo",
+            "in": "path",
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "$ref": "#/responses/empty"
+          },
+          "403": {
+            "$ref": "#/responses/forbidden"
+          },
+          "404": {
+            "$ref": "#/responses/notFound"
+          }
+        }
+      }
+    },
     "/orgs/{org}/actions/jobs": {
       "get": {
         "produces": [
@@ -25765,6 +25873,22 @@
       },
       "x-go-package": "gitea.dev/modules/structs"
     },
+    "ActionsCrossRepoTarget": {
+      "description": "ActionsCrossRepoTarget is a repository an owner's other repositories' Actions jobs may read",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "integer",
+          "format": "int64",
+          "x-go-name": "ID"
+        },
+        "name": {
+          "type": "string",
+          "x-go-name": "Name"
+        }
+      },
+      "x-go-package": "gitea.dev/modules/structs"
+    },
     "Activity": {
       "type": "object",
       "properties": {
@@ -34428,6 +34552,15 @@
       "description": "ActionWorkflowList",
       "schema": {
         "$ref": "#/definitions/ActionWorkflowResponse"
+      }
+    },
+    "ActionsCrossRepoTargetList": {
+      "description": "ActionsCrossRepoTargetList",
+      "schema": {
+        "type": "array",
+        "items": {
+          "$ref": "#/definitions/ActionsCrossRepoTarget"
+        }
       }
     },
     "ActivityFeedsList": {

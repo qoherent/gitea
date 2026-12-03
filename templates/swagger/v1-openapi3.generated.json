@@ -54,6 +54,19 @@
         },
         "description": "ActionWorkflowList"
       },
+      "ActionsCrossRepoTargetList": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "items": {
+                "$ref": "#/components/schemas/ActionsCrossRepoTarget"
+              },
+              "type": "array"
+            }
+          }
+        },
+        "description": "ActionsCrossRepoTargetList"
+      },
       "ActivityFeedsList": {
         "content": {
           "application/json": {
@@ -2496,6 +2509,22 @@
           "status": {
             "type": "string",
             "x-go-name": "Status"
+          }
+        },
+        "type": "object",
+        "x-go-package": "gitea.dev/modules/structs"
+      },
+      "ActionsCrossRepoTarget": {
+        "description": "ActionsCrossRepoTarget is a repository an owner's other repositories' Actions jobs may read",
+        "properties": {
+          "id": {
+            "format": "int64",
+            "type": "integer",
+            "x-go-name": "ID"
+          },
+          "name": {
+            "type": "string",
+            "x-go-name": "Name"
           }
         },
         "type": "object",
@@ -13361,6 +13390,115 @@
           }
         },
         "summary": "Edit an organization",
+        "tags": [
+          "organization"
+        ]
+      }
+    },
+    "/orgs/{org}/actions/cross-repo-access": {
+      "get": {
+        "operationId": "orgListActionsCrossRepoAccess",
+        "parameters": [
+          {
+            "description": "name of the organization",
+            "in": "path",
+            "name": "org",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/ActionsCrossRepoTargetList"
+          },
+          "403": {
+            "$ref": "#/components/responses/forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/notFound"
+          }
+        },
+        "summary": "List the repositories this organization's other repositories' Actions jobs may read",
+        "tags": [
+          "organization"
+        ]
+      }
+    },
+    "/orgs/{org}/actions/cross-repo-access/{repo}": {
+      "delete": {
+        "operationId": "orgRemoveActionsCrossRepoAccess",
+        "parameters": [
+          {
+            "description": "name of the organization",
+            "in": "path",
+            "name": "org",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "name of one of the organization's repositories",
+            "in": "path",
+            "name": "repo",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "$ref": "#/components/responses/empty"
+          },
+          "403": {
+            "$ref": "#/components/responses/forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/notFound"
+          }
+        },
+        "summary": "Stop this organization's other repositories' Actions jobs reading one of its repositories",
+        "tags": [
+          "organization"
+        ]
+      },
+      "put": {
+        "operationId": "orgAddActionsCrossRepoAccess",
+        "parameters": [
+          {
+            "description": "name of the organization",
+            "in": "path",
+            "name": "org",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "name of one of the organization's repositories",
+            "in": "path",
+            "name": "repo",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "$ref": "#/components/responses/empty"
+          },
+          "403": {
+            "$ref": "#/components/responses/forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/notFound"
+          }
+        },
+        "summary": "Let this organization's other repositories' Actions jobs read one of its repositories",
         "tags": [
           "organization"
         ]
