@@ -16,7 +16,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// An organization's owners set which of its repositories its other
+// An organization's owners -- and only they, as on Gitea's own settings
+// page -- set which of its repositories its other
 // repositories' jobs may read without Gitea's own settings page, and nobody
 // outside the organization learns or changes the list.
 func TestAPIOrgActionsCrossRepoAccess(t *testing.T) {
@@ -51,6 +52,12 @@ func TestAPIOrgActionsCrossRepoAccess(t *testing.T) {
 	resp := MakeRequest(t, NewRequest(t, "GET", base).AddTokenAuth(outsider), NoExpectedStatus)
 	assert.Contains(t, []int{http.StatusForbidden, http.StatusNotFound}, resp.Code)
 	resp = MakeRequest(t, NewRequest(t, "DELETE", base+"/repo3").AddTokenAuth(outsider), NoExpectedStatus)
+	assert.Contains(t, []int{http.StatusForbidden, http.StatusNotFound}, resp.Code)
+
+	// A member who is not an owner -- even one whose team manages the
+	// organization's Actions -- may not open its repositories to jobs.
+	member := getUserToken(t, "user4", auth_model.AccessTokenScopeWriteOrganization)
+	resp = MakeRequest(t, NewRequest(t, "PUT", base+"/repo5").AddTokenAuth(member), NoExpectedStatus)
 	assert.Contains(t, []int{http.StatusForbidden, http.StatusNotFound}, resp.Code)
 
 	MakeRequest(t, NewRequest(t, "DELETE", base+"/repo3").AddTokenAuth(owner), http.StatusNoContent)
