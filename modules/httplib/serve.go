@@ -163,8 +163,19 @@ func ServeUserContentByReader(r *http.Request, w http.ResponseWriter, size int64
 	}
 	serveSetHeadersByUserContent(w, buf, opts)
 
-	// reset the reader to the beginning
-	reader = io.MultiReader(bytes.NewReader(buf), reader)
+	// Reset the reader to the beginning. A reader that can seek goes back by
+	// seeking, so it stays a Seeker and a range below is reached by seeking
+	// too. Wrapped in a MultiReader it could not seek, and every range of an
+	// LFS object in MinIO was served by reading and discarding the object from
+	// its first byte: a block near the end of a gigabyte file took seconds.
+	if seeker, ok := reader.(io.Seeker); ok {
+		if _, err = seeker.Seek(0, io.SeekStart); err != nil {
+			http.Error(w, "serve content: unable to seek", http.StatusInternalServerError)
+			return
+		}
+	} else {
+		reader = io.MultiReader(bytes.NewReader(buf), reader)
+	}
 
 	rangeHeader := r.Header.Get("Range")
 
