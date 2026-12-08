@@ -4,6 +4,7 @@
 package httplib
 
 import (
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -58,6 +59,50 @@ func TestServeUserContentByReader(t *testing.T) {
 	t.Run("_range_1-99999", func(t *testing.T) {
 		test(t, http.StatusPartialContent, data[1:])
 	})
+}
+
+// countingReadSeeker counts the bytes read from it, as a MinIO object counts
+// the bytes it streams from the store.
+type countingReadSeeker struct {
+	*strings.Reader
+	read int
+}
+
+func (c *countingReadSeeker) Read(p []byte) (int, error) {
+	n, err := c.Reader.Read(p)
+	c.read += n
+	return n, err
+}
+
+func TestServeUserContentByReaderSeeksToARange(t *testing.T) {
+	data := strings.Repeat("0123456789abcdef", 64*1024) // 1 MiB
+	reader := &countingReadSeeker{Reader: strings.NewReader(data)}
+	r := &http.Request{Header: http.Header{"Range": []string{"bytes=1048000-1048575"}}}
+	w := httptest.NewRecorder()
+
+	ServeUserContentByReader(r, w, int64(len(data)), reader, ServeHeaderOptions{})
+
+	assert.Equal(t, http.StatusPartialContent, w.Code)
+	assert.Equal(t, data[1048000:], w.Body.String())
+	// The type sniff reads the first KiB; the range is reached by seeking, not
+	// by reading the megabyte before it.
+	assert.Less(t, reader.read, 4*1024)
+}
+
+func TestServeUserContentByReaderWithoutSeeking(t *testing.T) {
+	data := "0123456789abcdef"
+	reader := struct{ io.Reader }{strings.NewReader(data)} // hides Seek
+
+	for rangeStr, want := range map[string]string{"": data, "1-3": data[1:4], "4-": data[4:]} {
+		r := &http.Request{Header: http.Header{}}
+		if rangeStr != "" {
+			r.Header.Set("Range", "bytes="+rangeStr)
+		}
+		reader.Reader = strings.NewReader(data)
+		w := httptest.NewRecorder()
+		ServeUserContentByReader(r, w, int64(len(data)), reader, ServeHeaderOptions{})
+		assert.Equal(t, want, w.Body.String(), "range %q", rangeStr)
+	}
 }
 
 func TestServeUserContentByFile(t *testing.T) {
